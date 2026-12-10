@@ -1,0 +1,101 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-non-root
+spec:
+  background: true
+  rules:
+    - name: run-as-non-root
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["apps"]
+      validate:
+        failureAction: Enforce
+        message: "Containers must run as non-root: set securityContext.runAsNonRoot to true."
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  runAsNonRoot: true
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-resource-limits
+spec:
+  background: true
+  rules:
+    - name: cpu-and-memory-limits
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["apps"]
+      validate:
+        failureAction: Enforce
+        message: "Containers must define CPU and memory limits."
+        pattern:
+          spec:
+            containers:
+              - resources:
+                  limits:
+                    cpu: "?*"
+                    memory: "?*"
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-privilege-escalation
+spec:
+  background: true
+  rules:
+    - name: no-privilege-escalation
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["apps"]
+      validate:
+        failureAction: Enforce
+        message: "Privilege escalation is not allowed: set allowPrivilegeEscalation to false."
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  allowPrivilegeEscalation: false
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: trusted-images-only
+spec:
+  background: true
+  rules:
+    - name: allowed-registry
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["apps"]
+      validate:
+        failureAction: Enforce
+        message: "Images must come from ghcr.io/alexiajauregui22."
+        pattern:
+          spec:
+            containers:
+              - image: "ghcr.io/alexiajauregui22/*"
+    - name: require-digest
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["apps"]
+      validate:
+        failureAction: Enforce
+        message: "Images must be referenced by digest (@sha256:...), not by tag."
+        pattern:
+          spec:
+            containers:
+              - image: "*@sha256:*"
