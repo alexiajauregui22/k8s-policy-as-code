@@ -72,6 +72,38 @@ jobs:
             exit 1
           fi
           echo "PASS: the image without provenance was blocked"
+
+      - name: Expose app and apply network policies
+        run: |
+          kubectl apply -f k8s/service.yaml
+          kubectl apply -f network-policies/
+
+      - name: "Test 4: authorized client can reach the app"
+        run: |
+          kubectl apply -f k8s/allowed-client.yaml
+          if ! kubectl -n apps wait --for=jsonpath='{.status.phase}'=Succeeded pod/allowed-client --timeout=90s; then
+            echo "FAIL: authorized client could not reach the app"
+            kubectl -n apps describe pod allowed-client
+            kubectl -n apps logs allowed-client || true
+            exit 1
+          fi
+          echo "Response:"
+          kubectl -n apps logs allowed-client
+
+      - name: "Test 5: unauthorized client must be blocked"
+        run: |
+          kubectl apply -f k8s/blocked-client.yaml
+          if kubectl -n apps wait --for=jsonpath='{.status.phase}'=Failed pod/blocked-client --timeout=90s; then
+            echo "Client error:"
+            kubectl -n apps logs blocked-client | tail -3 || true
+            echo "PASS: unauthorized traffic was blocked by the NetworkPolicy"
+          else
+            echo "FAIL: unauthorized client was not blocked"
+            kubectl -n apps get pod blocked-client
+            kubectl -n apps logs blocked-client || true
+            exit 1
+          fi
+          
       - name: Show policy reports
         if: always()
         run: kubectl get policyreport -A || true
