@@ -103,7 +103,23 @@ jobs:
             kubectl -n apps logs blocked-client || true
             exit 1
           fi
-          
+      - name: Install Kubescape
+        run: |
+          curl -s https://raw.githubusercontent.com/kubescape/kubescape/master/install.sh | /bin/bash
+          echo "$HOME/.kubescape/bin" >> "$GITHUB_PATH"
+
+      - name: "Audit: Kubescape NSA-CISA scan"
+        run: |
+          kubescape scan framework nsa --include-namespaces apps --format json --output nsa-results.json
+          kubescape scan framework nsa --include-namespaces apps --format pretty-printer
+          echo "Compliance score: $(jq '.summaryDetails.complianceScore' nsa-results.json)%"
+
+      - name: Upload Kubescape report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: kubescape-nsa-report
+          path: nsa-results.json
       - name: Show policy reports
         if: always()
         run: kubectl get policyreport -A || true
