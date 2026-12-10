@@ -65,7 +65,13 @@ jobs:
           kubectl -n apps port-forward deployment/demo-app 8080:8080 &
           sleep 5
           curl -fs http://localhost:8080/health
-
+      - name: "Test 3: image without provenance must be blocked"
+        run: |
+          if kubectl apply -f k8s/unsigned-pod.yaml; then
+            echo "FAIL: an image without provenance was accepted"
+            exit 1
+          fi
+          echo "PASS: the image without provenance was blocked"
       - name: Show policy reports
         if: always()
         run: kubectl get policyreport -A || true
