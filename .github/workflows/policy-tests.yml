@@ -1,0 +1,56 @@
+name: Kubernetes Policy as Code
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  policy-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Create Kubernetes cluster (kind)
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: policy-lab
+
+      - name: Install Kyverno
+        run: |
+          kubectl create -f https://github.com/kyverno/kyverno/releases/download/v1.19.0/install.yaml
+          kubectl -n kyverno wait --for=condition=Available deployment --all --timeout=300s
+
+      - name: Apply security policies
+        run: |
+          kubectl apply -f policies/
+          kubectl wait --for=condition=Ready clusterpolicy --all --timeout=120s
+
+      - name: Create app namespace
+        run: kubectl create namespace apps
+
+      - name: "Test 1: insecure deployment must be blocked"
+        run: |
+          if kubectl apply -f k8s/insecure-deployment.yaml; then
+            echo "FAIL: the insecure deployment was accepted"
+            exit 1
+          fi
+          echo "PASS: the insecure deployment was blocked by the policies"
+
+      - name: "Test 2: secure deployment must be accepted and healthy"
+        run: |
+          kubectl apply -f k8s/secure-deployment.yaml
+          kubectl -n apps rollout status deployment/demo-app --timeout=180s
+          kubectl -n apps port-forward deployment/demo-app 8080:8080 &
+          sleep 5
+          curl -fs http://localhost:8080/health
+
+      - name: Show policy reports
+        if: always()
+        run: kubectl get policyreport -A || true
