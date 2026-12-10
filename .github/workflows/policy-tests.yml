@@ -26,12 +26,18 @@ jobs:
         run: |
           kubectl create -f https://github.com/kyverno/kyverno/releases/download/v1.19.0/install.yaml
           kubectl -n kyverno wait --for=condition=Available deployment --all --timeout=300s
+          kubectl -n kyverno wait --for=condition=Ready pod --all --timeout=300s
 
       - name: Apply security policies
         run: |
-          kubectl apply -f policies/
+          for i in $(seq 1 20); do
+            if kubectl apply -f policies/; then
+              break
+            fi
+            echo "Kyverno webhook not ready yet, retrying in 10s ($i/20)..."
+            sleep 10
+          done
           kubectl wait --for=condition=Ready clusterpolicy --all --timeout=120s
-
       - name: Create app namespace
         run: kubectl create namespace apps
 
