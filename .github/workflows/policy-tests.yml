@@ -38,6 +38,7 @@ jobs:
             sleep 10
           done
           kubectl wait --for=condition=Ready clusterpolicy --all --timeout=120s
+
       - name: Create app namespace
         run: kubectl create namespace apps
 
@@ -52,7 +53,15 @@ jobs:
       - name: "Test 2: secure deployment must be accepted and healthy"
         run: |
           kubectl apply -f k8s/secure-deployment.yaml
-          kubectl -n apps rollout status deployment/demo-app --timeout=180s
+          if ! kubectl -n apps rollout status deployment/demo-app --timeout=180s; then
+            echo "=== Pods ==="
+            kubectl -n apps get pods -o wide
+            echo "=== Pod details ==="
+            kubectl -n apps describe pods -l app=demo-app
+            echo "=== Logs ==="
+            kubectl -n apps logs -l app=demo-app --all-containers --tail=50 || true
+            exit 1
+          fi
           kubectl -n apps port-forward deployment/demo-app 8080:8080 &
           sleep 5
           curl -fs http://localhost:8080/health
