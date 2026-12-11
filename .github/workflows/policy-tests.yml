@@ -111,7 +111,7 @@ jobs:
       - name: "Audit: Kubescape NSA-CISA scan"
         run: |
           kubescape scan framework nsa --include-namespaces apps --format json --output nsa-results.json
-          kubescape scan framework nsa --include-namespaces apps --format pretty-printer
+          kubescape scan framework nsa --include-namespaces apps --format pretty-printer --verbose
           echo "Compliance score: $(jq '.summaryDetails.complianceScore' nsa-results.json)%"
 
       - name: Upload Kubescape report
