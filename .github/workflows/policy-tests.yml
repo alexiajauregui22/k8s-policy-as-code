@@ -39,8 +39,8 @@ jobs:
           done
           kubectl wait --for=condition=Ready clusterpolicy --all --timeout=120s
 
-      - name: Create app namespace
-        run: kubectl create namespace apps
+      - name: Create app namespace (Pod Security Admission restricted)
+        run: kubectl apply -f k8s/namespace.yaml
 
       - name: "Test 1: insecure deployment must be blocked"
         run: |
